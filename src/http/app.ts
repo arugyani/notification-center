@@ -1,14 +1,19 @@
 import Koa from "koa";
-import Router from "@koa/router";
+import { bodyParser } from "@koa/bodyparser";
+
+import { errorHandler } from "@/http/middleware";
+import { adminRoute, healthRoute } from "@/http/routes";
 
 export function createApp(): Koa {
   const app = new Koa();
-  const router = new Router();
 
-  router.get("/health", (ctx) => {
-    ctx.body = { ok: true };
-  });
+  // Middleware
+  app.use(errorHandler);
+  app.use(bodyParser());
 
-  app.use(router.routes());
+  // Routes
+  app.use(healthRoute);
+  app.use(adminRoute);
+
   return app;
 }

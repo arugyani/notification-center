@@ -12,10 +12,13 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@koa/bodyparser": "^6.1.0",
     "@koa/router": "^15.6.0",
     "koa": "^3.2.1",
+    "koa-compose": "^4.1.0",
     "kysely": "^0.29.2",
-    "mysql2": "^3.22.5"
+    "mysql2": "^3.22.5",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tsconfig/node22": "^22.0.5",
