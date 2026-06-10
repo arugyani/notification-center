@@ -1,8 +1,11 @@
 import type { ColumnType, Generated } from "kysely";
 
 // Creating a JSON type here to allow different data types across
-// SELECT, INSERT, and UDPATE
+// SELECT, INSERT, and UPDATE
 type Json<T> = ColumnType<T, string | null, string | null>;
+
+// Creating a Boolean type here to reconcile with serialized MySQL booleans
+type Bool = ColumnType<number, boolean | number, boolean | number>;
 
 export interface AccountsTable {
   id: number;
@@ -19,8 +22,8 @@ export interface NotificationDefinitionsTable {
   subheadline: string | null;
   icon_url: string | null;
   link: string | null;
-  active: boolean;
-  removed: boolean;
+  active: Bool;
+  removed: Bool;
 
   // event
   event_type: string | null;
@@ -46,7 +49,7 @@ export interface NotificationInstancesTable {
   account_id: number;
   went_live_at: Date;
   dedup_key: string | null;
-  clicked: boolean;
+  clicked: Bool;
   clicked_at: Date | null;
   created_at: Generated<Date>;
 }

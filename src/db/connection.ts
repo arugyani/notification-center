@@ -10,6 +10,7 @@ const pool = createPool({
   password: config.db.password,
   database: config.db.name,
   connectionLimit: 10,
+  timezone: "Z",
 });
 
 export const db = new Kysely<Database>({
