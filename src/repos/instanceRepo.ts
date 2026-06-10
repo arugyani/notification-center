@@ -1,5 +1,36 @@
 import { db } from "@/db/connection";
 
+export interface NewInstance {
+  definitionId: number;
+  accountId: number;
+  wentLiveAt: Date;
+  dedupKey: string | null;
+}
+
+// INSERT IGNORE: rows that collide with UNIQUE(definition_id, account_id, dedup_key)
+// are skipped instead of erroring — the constraint is the dedup logic, so
+// re-running a send pass can never double-send. Returns how many actually inserted.
+export async function insertIgnoringDuplicates(
+  rows: NewInstance[],
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const result = await db
+    .insertInto("notification_instances")
+    .ignore()
+    .values(
+      rows.map((r) => ({
+        definition_id: r.definitionId,
+        account_id: r.accountId,
+        went_live_at: r.wentLiveAt,
+        dedup_key: r.dedupKey,
+        clicked: false,
+        clicked_at: null,
+      })),
+    )
+    .executeTakeFirst();
+  return Number(result.numInsertedOrUpdatedRows ?? 0);
+}
+
 export interface FeedItem {
   instanceId: number;
   headline: string;

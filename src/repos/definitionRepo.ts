@@ -1,8 +1,14 @@
 import { db } from "@/db/connection";
 import type { CreateNotificationDto } from "@/http/dto";
+import type { FilterCriteria } from "@/domain/filterMatch";
 
 function toJsonCol(v: string[] | undefined): string | null {
   return v ? JSON.stringify(v) : null;
+}
+
+export interface FilterDefinition {
+  id: number;
+  criteria: FilterCriteria;
 }
 
 export async function createDefinition(
@@ -34,4 +40,32 @@ export async function createDefinition(
     })
     .executeTakeFirstOrThrow();
   return Number(result.insertId);
+}
+
+export async function listActiveFilterDefs(): Promise<FilterDefinition[]> {
+  const rows = await db
+    .selectFrom("notification_definitions")
+    .select([
+      "id",
+      "filter_countries",
+      "filter_policies",
+      "filter_statuses",
+      "credits_min",
+      "credits_max",
+    ])
+    .where("type", "=", "filter")
+    .where("active", "=", 1)
+    .where("removed", "=", 0)
+    .execute();
+
+  return rows.map((r) => ({
+    id: r.id,
+    criteria: {
+      countries: r.filter_countries ?? undefined,
+      policies: r.filter_policies ?? undefined,
+      statuses: r.filter_statuses ?? undefined,
+      creditsMin: r.credits_min ?? undefined,
+      creditsMax: r.credits_max ?? undefined,
+    },
+  }));
 }
