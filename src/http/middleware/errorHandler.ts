@@ -17,7 +17,7 @@ export const errorHandler: Middleware = async (ctx, next) => {
     } else {
       ctx.status = 500;
       ctx.body = { error: "Internal error" };
-      ctx.app.emit("Error", err, ctx);
+      ctx.app.emit("error", err, ctx);
     }
   }
 };

@@ -1,4 +1,4 @@
-import { Kysely, MysqlDialect } from "kysely";
+import { Kysely, MysqlDialect, sql } from "kysely";
 import { createPool } from "mysql2";
 import { config } from "@/config";
 import type { Database } from "./types";
@@ -15,3 +15,7 @@ const pool = createPool({
 export const db = new Kysely<Database>({
   dialect: new MysqlDialect({ pool }),
 });
+
+export async function pingDb(): Promise<void> {
+  await sql`SELECT 1`.execute(db); // Util func for health check
+}
