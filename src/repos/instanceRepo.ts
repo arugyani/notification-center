@@ -1,4 +1,13 @@
+import { sql } from "kysely";
 import { db } from "@/db/connection";
+import { visibilityWindowStart } from "@/domain/visibility";
+
+// MySQL DATETIME rounds fractional seconds to the NEAREST second, so a
+// timestamp like .7s rounds UP — briefly future-dating a "send now" row and
+// hiding it from an immediate feed read. Floor to whole seconds on write.
+function floorToSecond(d: Date): Date {
+  return new Date(Math.floor(d.getTime() / 1000) * 1000);
+}
 
 export interface NewInstance {
   definitionId: number;
@@ -21,7 +30,7 @@ export async function insertIgnoringDuplicates(
       rows.map((r) => ({
         definition_id: r.definitionId,
         account_id: r.accountId,
-        went_live_at: r.wentLiveAt,
+        went_live_at: floorToSecond(r.wentLiveAt),
         dedup_key: r.dedupKey,
         clicked: false,
         clicked_at: null,
@@ -40,8 +49,6 @@ export interface FeedItem {
   wentLiveAt: Date;
   clicked: boolean;
 }
-
-// TODO: Add 2-month cleanup window
 
 // Note: We don't filter on `active` here because deactivating stops new sends, but already-sent notifications
 // must stay visible per the spec.
@@ -65,6 +72,7 @@ export async function feedForAccount(
     ])
     .where("i.account_id", "=", accountId)
     .where("i.went_live_at", "<=", now) // future-dated rows don't show until their time passes
+    .where("i.went_live_at", ">=", visibilityWindowStart(now)) // 2-month visibility window
     .where("d.removed", "=", 0) // removed notifications disappear for everyone
     .orderBy("i.went_live_at", "desc")
     .execute();
@@ -78,4 +86,30 @@ export async function feedForAccount(
     wentLiveAt: r.wentLiveAt,
     clicked: r.clicked !== 0, // MySQL returns BOOLEAN columns as 0/1
   }));
+}
+
+// Marks a notification clicked, but only if it belongs to this account.
+// Returns whether a row matched so the route can 404 on someone else's id.
+// COALESCE keeps the first click time if they click again.
+export async function markClicked(
+  instanceId: number,
+  accountId: number,
+): Promise<boolean> {
+  const result = await db
+    .updateTable("notification_instances")
+    .set({ clicked: true, clicked_at: sql`COALESCE(clicked_at, NOW())` })
+    .where("id", "=", instanceId)
+    .where("account_id", "=", accountId)
+    .executeTakeFirst();
+  return Number(result.numUpdatedRows) > 0;
+}
+
+// The cleanup job's delete: removes instances older than the visibility
+// window. The feed already refuses to show these; this is the actual wipe.
+export async function deleteExpired(before: Date): Promise<number> {
+  const result = await db
+    .deleteFrom("notification_instances")
+    .where("went_live_at", "<", before)
+    .executeTakeFirst();
+  return Number(result.numDeletedRows ?? 0);
 }

@@ -2,7 +2,14 @@ import Koa from "koa";
 import { bodyParser } from "@koa/bodyparser";
 
 import { errorHandler } from "@/http/middleware";
-import { adminRoute, feedRoute, healthRoute, jobsRoute } from "@/http/routes";
+import {
+  adminRoute,
+  authRoute,
+  eventsRoute,
+  feedRoute,
+  healthRoute,
+  jobsRoute,
+} from "@/http/routes";
 
 export function createApp(): Koa {
   const app = new Koa();
@@ -13,7 +20,9 @@ export function createApp(): Koa {
 
   // Routes
   app.use(healthRoute);
+  app.use(authRoute);
   app.use(adminRoute);
+  app.use(eventsRoute);
   app.use(feedRoute);
   app.use(jobsRoute);
 

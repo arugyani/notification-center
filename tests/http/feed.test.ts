@@ -1,9 +1,11 @@
 import request from "supertest";
 import { createApp } from "@/http/app";
-import { feedForAccount } from "@/repos/instanceRepo";
+import { feedForAccount, markClicked } from "@/repos/instanceRepo";
+import { asMember } from "../helpers/tokens";
 
 vi.mock("@/repos/instanceRepo", () => ({
   feedForAccount: vi.fn().mockResolvedValue([]),
+  markClicked: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("@/repos/definitionRepo", () => ({
   createDefinition: vi.fn(),
@@ -28,7 +30,9 @@ describe("GET /notifications", () => {
     };
     vi.mocked(feedForAccount).mockResolvedValueOnce([item]);
 
-    const res = await app().get("/notifications").set("x-account-id", "2");
+    const res = await app()
+      .get("/notifications")
+      .set("authorization", asMember(2));
 
     expect(res.status).toBe(200);
     expect(res.body.notifications).toHaveLength(1);
@@ -36,10 +40,36 @@ describe("GET /notifications", () => {
     expect(vi.mocked(feedForAccount)).toHaveBeenCalledWith(2, expect.any(Date));
   });
 
-  it("returns 401 when no account is identified", async () => {
+  it("returns 401 without a token", async () => {
     const res = await app().get("/notifications");
 
     expect(res.status).toBe(401);
     expect(vi.mocked(feedForAccount)).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /notifications/:id/click", () => {
+  it("marks the notification clicked", async () => {
+    const res = await app()
+      .post("/notifications/5/click")
+      .set("authorization", asMember(2));
+
+    expect(res.status).toBe(204);
+    expect(vi.mocked(markClicked)).toHaveBeenCalledWith(5, 2);
+  });
+
+  it("404s when the notification is not theirs or does not exist", async () => {
+    vi.mocked(markClicked).mockResolvedValueOnce(false);
+    const res = await app()
+      .post("/notifications/5/click")
+      .set("authorization", asMember(4));
+
+    expect(res.status).toBe(404);
+  });
+
+  it("401s without a token", async () => {
+    const res = await app().post("/notifications/5/click");
+
+    expect(res.status).toBe(401);
   });
 });
